@@ -13,6 +13,9 @@ Install, autostart and alias follow the cli-tools-kit contract: [PROTOCOL.md](ht
   import), `SKILL_MD_CONTENT`, subcommands `setup doctor new list render music open`,
   installer-protocol flags. `scene_classes()` is an AST scan, no manim import.
 - `templates/*.py` — scene templates; `{{SCENE}}` is the class-name placeholder.
+- `manim_kit_check.py` — runs the manim CLI inside the venv for every `render`
+  (short errors; `--check` adds the layout probe by patching `Scene.play`) and
+  implements `lint`. No manim import at module level, so host tests can import it.
 - `manim_kit_voice.py` — narration backends, imported by a scene *inside the
   venv*. `parse_spec` and the `voice.json` readers are stdlib-only so the host
   side can import them too; `PhononService` and the Gemini wrapper are built
@@ -38,7 +41,7 @@ Install, autostart and alias follow the cli-tools-kit contract: [PROTOCOL.md](ht
 - `docs/` — the rendered demo: `readme_demo.mp4` (720p, voice and music) and
   `readme_demo.gif` (silent 8 s excerpt shown in the README). The only binaries
   in the repo.
-- `tests/` — `test_manim_kit.py` and `test_voice.py` (stdlib, always run) and
+- `tests/` — `test_manim_kit.py`, `test_check.py` and `test_voice.py` (stdlib, always run) and
   `test_render.py` (real `-q l` renders, silent and narrated; each skips when
   its dependencies are absent).
 

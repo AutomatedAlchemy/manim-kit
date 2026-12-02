@@ -59,6 +59,9 @@ manim-kit render pythagoras.py Pythagoras -q h --preview   # final 1080p60, auto
 manim-kit render pythagoras.py --all --format gif
 manim-kit render pythagoras.py -s             # last frame as PNG
 manim-kit open pythagoras.py                  # newest render of that file
+manim-kit lint pythagoras.py                  # wrong or outdated manim names
+manim-kit render pythagoras.py -q l --check   # timeline, layout warnings, contact sheet
+manim-kit render pythagoras.py --traceback    # full traceback instead of the short error
 manim-kit render f.py -- --disable_caching    # anything after -- goes to `manim render`
 
 manim-kit render pythagoras.py --no-music     # skip the ambient bed (on by default)
@@ -85,6 +88,26 @@ The skill's section *Animating your own simulation or data* explains the pattern
 Quality presets: `l` 480p15 · `m` 720p30 · `h` 1080p60 · `p` 1440p60 · `k` 2160p60.
 Output goes to `media/videos/<file-stem>/<res>/<Scene>.mp4` next to the scene
 file; `render` prints the paths it produced.
+
+## Checking a scene
+
+`manim-kit render FILE --check` lints the file, prints every `play` and `wait` with its
+time and source line, and warns about text that leaves the frame, overlaps other text or
+is crossed by a line, and about shapes that leave the frame. It writes a contact sheet
+with the settled frames to `media/checks/<file-stem>/<Scene>.png`. With `-s` it does this
+without writing a video. In a `ThreeDScene` only overlays fixed in the frame are checked.
+
+`manim-kit lint FILE` reports names the installed Manim does not define, ManimGL names,
+TeX strings that should be raw, and two `.animate` calls on one object in one `play`.
+It exits with 1 when it finds something.
+
+A failed render prints the error, the lines of your file that led to it and the LaTeX
+log lines. `--traceback` prints Manim's full traceback instead.
+
+The check, the linter and the short errors are modelled on
+[manimkit](https://github.com/thorwhalen/manimkit) by Thor Whalen and adapt parts of it
+(MIT, see [LICENSE-manimkit.txt](LICENSE-manimkit.txt)). manimkit is a separate project; it
+also has a searchable corpus of example scenes, which manim-kit does not.
 
 ## Music
 
@@ -250,5 +273,6 @@ itself when manim is not installed in `.venv`.
 
 ## License
 
-MIT — see [LICENSE](LICENSE). That covers this code, not the narration it makes: audio
+MIT — see [LICENSE](LICENSE). Parts of `manim_kit_check.py` are under the
+MIT notice in [LICENSE-manimkit.txt](LICENSE-manimkit.txt). Both cover the code, not the narration it makes: audio
 from the default `phonon` voices is CC BY-NC 4.0 (see [Voice licences](#voice-licences)).

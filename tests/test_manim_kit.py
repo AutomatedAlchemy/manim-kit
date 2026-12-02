@@ -95,7 +95,7 @@ def test_render_dry_run_builds_manim_command(tmp_path, monkeypatch, capsys):
     assert rc == 0
     # The manim command is the first line; the voice environment follows it.
     cmd = capsys.readouterr().out.strip().splitlines()[0].split()
-    assert cmd[1:4] == ["-m", "manim", "render"]
+    assert cmd[1:3] == [mk.CHECK_SCRIPT, "render"]
     assert cmd[cmd.index("-q") + 1] == "h"
     assert "--format" in cmd and "gif" in cmd and "-s" in cmd
     assert "--disable_caching" in cmd

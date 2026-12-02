@@ -26,6 +26,7 @@ for _stream in (sys.stdout, sys.stderr):
 __version__ = "0.1.0"
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+CHECK_SCRIPT = os.path.join(SCRIPT_DIR, "manim_kit_check.py")
 VENV_DIR = os.path.join(SCRIPT_DIR, ".venv")
 if os.name == "nt":
     VENV_PYTHON = os.path.join(VENV_DIR, "Scripts", "python.exe")
@@ -79,6 +80,8 @@ explainer clip, an animated plot, a video of simulation results, or asks to "man
 | List the Scene classes in a file | `manim-kit list FILE.py` |
 | Render (1080p60, the default) | `manim-kit render FILE.py [SceneName]` |
 | Draft render (480p15, seconds) | `manim-kit render FILE.py SceneName -q l` |
+| Check a scene: lint, timeline, layout warnings, contact sheet | `manim-kit render FILE.py SceneName -q l --check --no-music` |
+| Find wrong or outdated names without rendering | `manim-kit lint FILE.py` |
 | Render every scene in the file | `manim-kit render FILE.py --all` |
 | GIF / PNG last frame / transparent | `--format gif` · `--last-frame` · `--transparent` |
 | Render silent (music is on by default) | `manim-kit render FILE.py --no-music` |
@@ -99,9 +102,15 @@ produced paths on success. Anything after `--` is passed straight to `manim rend
 1. `manim-kit doctor` once per host. If it reports missing system libraries,
    show the user the exact `apt` line it prints — you cannot sudo for them.
 2. `manim-kit new my_scene --template graph` → edit `my_scene.py`.
-3. Iterate with `-q l` while the timing and layout are in flux (seconds per render). Read the traceback if it fails;
-   the usual causes are listed under *Gotchas*.
-4. Ship with the default quality (`-q h`, 1080p60) - never a `-q l` draft - then `manim-kit open`.
+3. Iterate with `-q l --check --no-music` while the timing and layout are in flux (seconds per render).
+   A failed render prints the error, your own lines and the LaTeX log; `--traceback` prints everything.
+   The usual causes are listed under *Gotchas*.
+4. Read the contact sheet image that `--check` names, and fix each layout warning or say why it is intended.
+   The warnings cover text that leaves the frame, overlaps other text or is crossed by a line, and shapes that
+   leave the frame. They do not cover contrast, wrong content or timing, and in a `ThreeDScene` only overlays
+   fixed in the frame are checked. The sheet shows the settled frame after each `play` (up to 12).
+   `-s --check` checks the layout without writing a video.
+5. Ship with the default quality (`-q h`, 1080p60) - never a `-q l` draft - then `manim-kit open`.
 
 Keep one idea per Scene class and one file per topic; several short scenes
 beat one long one — they render and debug independently.
@@ -1038,6 +1047,13 @@ def cmd_list(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_lint(args: argparse.Namespace) -> int:
+    _require_manim()
+    if not os.path.isfile(args.file):
+        _fail(f"no such file: {args.file}")
+    return subprocess.run([VENV_PYTHON, CHECK_SCRIPT, "lint", os.path.abspath(args.file)]).returncode
+
+
 def cmd_render(args: argparse.Namespace) -> int:
     _require_manim()
     path = os.path.abspath(args.file)
@@ -1047,7 +1063,10 @@ def cmd_render(args: argparse.Namespace) -> int:
     stem = os.path.splitext(os.path.basename(path))[0]
 
     scenes: List[str] = list(args.scenes)
-    available = scene_classes(path)
+    try:
+        available = scene_classes(path)
+    except SyntaxError as exc:
+        _fail(f"{os.path.basename(path)}:{exc.lineno}: SyntaxError: {exc.msg}")
     if not scenes and not args.all:
         if len(available) == 1:
             scenes = available
@@ -1059,7 +1078,8 @@ def cmd_render(args: argparse.Namespace) -> int:
     if unknown:
         _fail(f"scene(s) not in {args.file}: {', '.join(unknown)}  (have: {', '.join(available)})")
 
-    cmd = [VENV_PYTHON, "-m", "manim", "render", "-q", args.quality]
+    # manim_kit_check.py runs the manim CLI and adds short errors and --check.
+    cmd = [VENV_PYTHON, CHECK_SCRIPT, "render", "-q", args.quality]
     if args.all:
         cmd.append("-a")
     if args.preview:
@@ -1113,6 +1133,8 @@ def cmd_render(args: argparse.Namespace) -> int:
         # code nor prints the Kokoro note a second time.
         env["MANIM_KIT_VOICE"] = voice_spec
     env["MANIM_KIT_SRT"] = "1" if args.srt else "0"
+    env["MANIM_KIT_CHECK"] = "1" if args.check else "0"
+    env["MANIM_KIT_TRACEBACK"] = "1" if args.traceback else "0"
 
     if args.dry_run:
         print(" ".join(cmd))
@@ -1129,6 +1151,8 @@ def cmd_render(args: argparse.Namespace) -> int:
                                        voice=bool(voice_spec), duck=not args.no_ducking)))
         return 0
 
+    if args.check:  # findings are printed; the render still decides whether it works
+        subprocess.run([VENV_PYTHON, CHECK_SCRIPT, "lint", path], cwd=scene_dir, env=env)
     start = time.time()
     _info(f"cwd {scene_dir}")
     _info(" ".join(os.path.basename(c) if c == VENV_PYTHON else c for c in cmd))
@@ -1430,7 +1454,14 @@ def build_parser() -> argparse.ArgumentParser:
                    help="also write subtitles next to the video (narrated scenes only)")
     s.add_argument("--no-ducking", action="store_true",
                    help="keep a flat music bed instead of dipping it under the voice")
+    s.add_argument("--check", action="store_true",
+                   help="lint, print the timeline and layout warnings, write a contact sheet")
+    s.add_argument("--traceback", action="store_true", help="full manim traceback instead of the short error")
     s.set_defaults(func=cmd_render)
+
+    s = sub.add_parser("lint", help="find wrong or outdated manim names in a scene file")
+    s.add_argument("file")
+    s.set_defaults(func=cmd_lint)
 
     s = sub.add_parser(
         "music", help="manage the background-music library",

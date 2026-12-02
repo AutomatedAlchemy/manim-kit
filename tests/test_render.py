@@ -29,6 +29,35 @@ def test_render_basic_template_low_quality(tmp_path):
     assert str(mp4) in out.stdout
 
 
+def test_check_reports_layout_defects_and_writes_a_sheet(tmp_path):
+    scene = tmp_path / "bad.py"
+    scene.write_text(
+        "from manim import *\n"
+        "class Bad(Scene):\n"
+        "    def construct(self):\n"
+        "        a, b = Text('hello'), Text('world').shift(RIGHT * 0.3)\n"
+        "        self.play(FadeIn(a), FadeIn(b), run_time=0.2)\n"
+        "        self.play(FadeIn(Square().move_to(RIGHT * 7)), run_time=0.2)\n"
+    )
+    out = subprocess.run([sys.executable, SCRIPT, "render", str(scene), "-q", "l", "--check", "--no-music"],
+                         capture_output=True, text=True, timeout=600)
+    assert out.returncode == 0, out.stderr[-2000:]
+    assert "[overlap]" in out.stdout and "(line 5)" in out.stdout
+    assert "[offscreen] Square" in out.stdout
+    assert (tmp_path / "media" / "checks" / "bad" / "Bad.png").is_file()
+
+
+def test_failed_render_prints_the_short_error(tmp_path):
+    scene = tmp_path / "boom.py"
+    scene.write_text("from manim import *\nclass Boom(Scene):\n    def construct(self):\n"
+                     "        self.play(ShowCreation(Circle()))\n")
+    out = subprocess.run([sys.executable, SCRIPT, "render", str(scene), "-q", "l", "--no-music"],
+                         capture_output=True, text=True, timeout=600)
+    assert out.returncode == 1
+    assert "boom.py:4: self.play(ShowCreation(Circle()))" in out.stderr
+    assert "hint: use Create" in out.stderr
+
+
 @pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg not installed")
 def test_render_with_music_adds_an_audio_stream(tmp_path):
     """Render at -q l twice, once silent and once with a locally generated tone."""
