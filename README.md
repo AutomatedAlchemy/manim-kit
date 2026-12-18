@@ -1,13 +1,17 @@
 # manim-kit
 
+[![cli-tools-kit compatible](https://raw.githubusercontent.com/Probst1nator/cli-tools-kit/main/assets/badge.svg)](https://github.com/Probst1nator/cli-tools-kit)
+
 A small CLI that makes [Manim Community](https://www.manim.community/) — the
 3Blue1Brown-style math animation engine — a one-command affair: scaffold a
 scene from a template, list the scenes in a file, render at a quality preset,
 open the result. Ships a Claude Code skill with a Manim cheat sheet so an AI
 session can write and render animations for you.
 
-Built on the [cli-tools-kit](https://github.com/Probst1nator/cli-tools-kit)
-installer protocol (`--advertise`, `--install`, `--install-skill`).
+Installs with [cli-tools-kit](https://github.com/Probst1nator/cli-tools-kit):
+`python3 manim_kit.py --install` adds the `manim-kit` command and its Claude Code
+skill, and any installer built on the kit lists it (`--advertise`, `--install`,
+`--install-skill`).
 
 ## Example
 
