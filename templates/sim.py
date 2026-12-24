@@ -79,7 +79,8 @@ class Run:
         self.curve_t, self.curve_y = np.asarray(d["curve_t"]), np.asarray(d["curve_y"])
         self.curve_label = str(d.get("curve_label", "")).strip() or "curve"
         self.knots = [0.0, *np.asarray(d["t_slow"], float), float(self.t[-1])]
-        # one decimal from t = 1 up; a shorter run shows two significant digits at its end
+        # one decimal from t = 1 up; a shorter run gets two significant digits at its end,
+        # but at most 6 decimals
         end = abs(self.knots[-1])
         self.decimals = int(np.clip(1 - np.floor(np.log10(end)), 1, 6)) if end > 0 else 1
 
