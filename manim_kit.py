@@ -61,7 +61,7 @@ SKILL_FILE = os.path.join(SKILL_DIR, "SKILL.md")
 # then `manim-kit --install-skill` to refresh the on-disk copy.
 SKILL_MD_CONTENT = '''---
 name: manim-kit
-description: Write and render Manim Community (3Blue1Brown-style) math animations, or animations of your own simulation or data output, with the manim-kit CLI — scaffold a scene, list scenes, render at draft/final quality, open the result.
+description: Write and render Manim Community (3Blue1Brown-style) math animations, or animations of your own simulation or data output, with the manim-kit CLI — scaffold a scene, list scenes, render at draft/final quality, open the result. Templates for shapes, text and formulas, function graphs, 3D surfaces, narrated scenes and simulation snapshots (.npz); output as MP4, GIF or a still PNG; spoken narration in English and German with subtitles, background music, and a layout check for text that overlaps or leaves the frame. Use when the user asks "animate this formula", "make a Manim scene", "3Blue1Brown-style video", "show the derivative as an animation", "animated plot", "animate my simulation data", "add a voice-over to the animation", "explainer video with narration", "put music under the animation", "check my Manim scene", "why does my Manim render fail"; German "Manim-Animation erstellen", "Formel animieren", "Erklärvideo im Stil von 3Blue1Brown", "Mathe-Animation", "animierter Graph", "meine Simulationsdaten animieren", "Animation mit Sprecherstimme", "Musik unter die Animation legen", "Herleitung animieren", "Manim-Szene rendern", "Layout der Szene prüfen". NOT for videos of finished simulation runs side by side with their curves (simfilm-kit), NOT for talking characters, stick figures or screen recordings (other tools), NOT for joining several scenes into one video (each scene gives its own file, join them with ffmpeg).
 ---
 
 # manim-kit — Manim Community animations from the CLI
@@ -69,6 +69,16 @@ description: Write and render Manim Community (3Blue1Brown-style) math animation
 Use this skill when the user wants a math/science animation, a 3Blue1Brown-style
 explainer clip, an animated plot, a video of simulation results, or asks to "manim" something. It wraps
 [Manim Community](https://docs.manim.community) (`pip install manim`), not ManimGL.
+
+What it can't do:
+
+- It can't join scenes. Each scene becomes its own video, also with `--all`. For one long
+  video, render the scenes with `--no-music`, join them with ffmpeg and add music at the end.
+- It can't read the output of a simulation program. The `sim` template plays `.npz` files with
+  fixed array names (see *Animating your own simulation or data*) and colours values from -0.6
+  to 0.6. Scale your data or change `paint` in the scene for another range.
+- It is not for videos of finished simulation runs side by side (use simfilm-kit), and it has
+  no talking characters, stick figures or screen recordings (use another tool).
 
 ## Commands
 

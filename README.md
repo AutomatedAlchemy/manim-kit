@@ -8,6 +8,15 @@ scene from a template, list the scenes in a file, render at a quality preset,
 open the result. Ships a Claude Code skill with a Manim cheat sheet so an AI
 session can write and render animations for you.
 
+What it can't do:
+
+- It can't join scenes. Each scene becomes its own video, also with `--all`. For one long
+  video, render the scenes with `--no-music`, join them with ffmpeg and add music at the end.
+- It can't read the output of a simulation program. The `sim` template plays `.npz` files with
+  fixed array names (listed at the top of [templates/sim.py](templates/sim.py)) and colours
+  values from -0.6 to 0.6. Scale your data or change `paint` in the scene for another range.
+- It has no talking characters, stick figures or screen recordings. Use another tool for those.
+
 Installs with [cli-tools-kit](https://github.com/Probst1nator/cli-tools-kit):
 `python3 manim_kit.py --install` adds the `manim-kit` command and its Claude Code
 skill, and any installer built on the kit lists it (`--advertise`, `--install`,
