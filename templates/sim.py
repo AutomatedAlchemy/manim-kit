@@ -77,7 +77,7 @@ class Run:
         self.t, self.u = np.asarray(d["t"], float), np.asarray(d["u"], np.float32)
         self.solid = np.asarray(d.get("solid", np.zeros(self.u.shape[1:])), bool)
         self.curve_t, self.curve_y = np.asarray(d["curve_t"]), np.asarray(d["curve_y"])
-        self.curve_label = str(d.get("curve_label", "")) or "curve"
+        self.curve_label = str(d.get("curve_label", "")).strip() or "curve"
         self.knots = [0.0, *np.asarray(d["t_slow"], float), float(self.t[-1])]
         # one decimal from t = 1 up; a shorter run shows two significant digits at its end
         end = abs(self.knots[-1])

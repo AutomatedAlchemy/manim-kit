@@ -40,12 +40,13 @@ def test_sim_template_takes_label_and_readout_from_the_data(tmp_path):
         "            curve_t=np.linspace(0, 0.004, 9), curve_y=np.ones(9))\n"
         "named = probe.Run(dict(base, curve_label=np.array('mean concentration')))\n"
         "plain = probe.Run(base)\n"
+        "blank = probe.Run(dict(base, curve_label=np.array('   ')))\n"
         "toy = probe.Run(probe.wave(1.0, steps=20))\n"
-        "print(named.curve_label, plain.curve_label, toy.curve_label, named.decimals, toy.decimals, sep='|')\n"
+        "print(named.curve_label, plain.curve_label, blank.curve_label, toy.curve_label, named.decimals, toy.decimals, sep='|')\n"
     )
     out = subprocess.run([mk.VENV_PYTHON, "-c", code, str(tmp_path)], capture_output=True, text=True, timeout=300)
     assert out.returncode == 0, out.stderr[-2000:]
-    assert out.stdout.strip().splitlines()[-1] == "mean concentration|curve|probe behind the slits|4|1"
+    assert out.stdout.strip().splitlines()[-1] == "mean concentration|curve|curve|probe behind the slits|4|1"
 
 
 def test_check_reports_layout_defects_and_writes_a_sheet(tmp_path):
