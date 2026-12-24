@@ -29,7 +29,7 @@ def test_render_basic_template_low_quality(tmp_path):
     assert str(mp4) in out.stdout
 
 
-def test_sim_template_takes_the_curve_label_from_the_data(tmp_path):
+def test_sim_template_takes_label_and_readout_from_the_data(tmp_path):
     scene = mk.render_template("sim", "Probe")
     (tmp_path / "probe.py").write_text(scene)
     code = (
@@ -41,11 +41,11 @@ def test_sim_template_takes_the_curve_label_from_the_data(tmp_path):
         "named = probe.Run(dict(base, curve_label=np.array('mean concentration')))\n"
         "plain = probe.Run(base)\n"
         "toy = probe.Run(probe.wave(1.0, steps=20))\n"
-        "print(named.curve_label, plain.curve_label, toy.curve_label, sep='|')\n"
+        "print(named.curve_label, plain.curve_label, toy.curve_label, named.decimals, toy.decimals, sep='|')\n"
     )
     out = subprocess.run([mk.VENV_PYTHON, "-c", code, str(tmp_path)], capture_output=True, text=True, timeout=300)
     assert out.returncode == 0, out.stderr[-2000:]
-    assert out.stdout.strip().splitlines()[-1] == "mean concentration|curve|probe behind the slits"
+    assert out.stdout.strip().splitlines()[-1] == "mean concentration|curve|probe behind the slits|4|1"
 
 
 def test_check_reports_layout_defects_and_writes_a_sheet(tmp_path):

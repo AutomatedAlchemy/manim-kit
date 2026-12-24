@@ -79,6 +79,9 @@ class Run:
         self.curve_t, self.curve_y = np.asarray(d["curve_t"]), np.asarray(d["curve_y"])
         self.curve_label = str(d.get("curve_label", "")) or "curve"
         self.knots = [0.0, *np.asarray(d["t_slow"], float), float(self.t[-1])]
+        # one decimal from t = 1 up; a shorter run shows two significant digits at its end
+        end = abs(self.knots[-1])
+        self.decimals = int(np.clip(1 - np.floor(np.log10(end)), 1, 6)) if end > 0 else 1
 
     def time(self, p: float) -> float:
         """Clock p in 0..3 -> run time: 0-1 lead-up, 1-2 slow motion, 2-3 the rest."""
@@ -130,7 +133,7 @@ class {{SCENE}}(Scene):
                                   .set_points_as_corners(a.c2p(r.curve(r.time(clock.get_value())))))
             # DecimalNumber caches its glyphs, so it updates faster than a Text rebuilt
             # every frame; mob_class=Text keeps it free of LaTeX.
-            value = DecimalNumber(0, num_decimal_places=1, mob_class=Text, font_size=20)
+            value = DecimalNumber(0, num_decimal_places=run.decimals, mob_class=Text, font_size=20)
             value.add_updater(lambda m, r=run: m.set_value(r.time(clock.get_value())))
             readout = VGroup(Text("t =", font_size=20), value).arrange(RIGHT, buff=0.12)
             readout.next_to(ax, UP, buff=0.1).align_to(ax.get_right() + 1.4 * LEFT, LEFT)
