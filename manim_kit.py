@@ -267,7 +267,8 @@ a curve and a readout. Its `SIM_DATA=DIR` switch plays your own `.npz` files ins
 1. **Simulate** in a separate script, in whatever environment the solver needs (numba, JAX,
    compiled code). Save one `.npz` per run: snapshot times `t`, the snapshots (fields,
    positions, states), scalar series logged at every step, and the times worth slowing down
-   for. Keep bulky output outside the repo and pass its location in an environment
+   for. Optional `curve_label` (a string) is the text above that run's curve, default
+   "curve". Keep bulky output outside the repo and pass its location in an environment
    variable; `render` hands the environment to the scene.
 2. **Adapt** in a numpy-only module next to the scene that answers "what does the screen show
    at time t": an RGBA frame, the curve up to t, a number. The tool venv holds manim and its

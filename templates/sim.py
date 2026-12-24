@@ -3,7 +3,8 @@
 1. Simulate. The solver runs outside Manim, in any environment, and saves one .npz per
    run: snapshot times `t`, snapshots `u` (K x H x W), the slow-motion window `t_slow`,
    and a densely logged time series `curve_t`, `curve_y` (optional: `solid`, an H x W
-   mask). `wave()` is a toy stand-in; SIM_DATA=DIR animates DIR/*.npz instead.
+   mask, and `curve_label`, the text above the curve, default "curve"). `wave()` is a toy
+   stand-in; SIM_DATA=DIR animates DIR/*.npz instead.
 2. Adapt. `Run` turns one run into what the screen shows: an RGBA frame for any time and
    the curve up to that time. numpy only, because it runs inside manim-kit's venv.
 3. Animate. One ValueTracker is the clock. `Run.time` maps it piecewise onto each run's
@@ -50,7 +51,8 @@ def wave(c, nx=200, ny=120, f=1 / 8, src_x=22, wall_x=60, slits=(48, 72), steps=
             t.append(tn)
             snaps.append(u.astype(np.float32))
     return dict(t=np.array(t), u=np.array(snaps), solid=solid, t_slow=np.array(t_slow),
-                curve_t=np.array(curve_t), curve_y=np.array(curve_y))
+                curve_t=np.array(curve_t), curve_y=np.array(curve_y),
+                curve_label="probe behind the slits")
 
 
 def load_runs() -> dict:
@@ -75,6 +77,7 @@ class Run:
         self.t, self.u = np.asarray(d["t"], float), np.asarray(d["u"], np.float32)
         self.solid = np.asarray(d.get("solid", np.zeros(self.u.shape[1:])), bool)
         self.curve_t, self.curve_y = np.asarray(d["curve_t"]), np.asarray(d["curve_y"])
+        self.curve_label = str(d.get("curve_label", "")) or "curve"
         self.knots = [0.0, *np.asarray(d["t_slow"], float), float(self.t[-1])]
 
     def time(self, p: float) -> float:
@@ -121,7 +124,7 @@ class {{SCENE}}(Scene):
                       x_length=12.0 - img.width, y_length=row_h * 0.45, tips=False,
                       axis_config={"stroke_width": 2, "color": GRAY})
             ax.move_to([img.get_right()[0] + 0.5, yc - 0.2, 0], aligned_edge=LEFT)
-            tag = Text("probe behind the slits", font_size=18, color=GRAY)
+            tag = Text(run.curve_label, font_size=18, color=GRAY)
             tag.next_to(ax, UP, buff=0.1, aligned_edge=LEFT)
             curve = always_redraw(lambda r=run, a=ax: VMobject(stroke_color=YELLOW, stroke_width=3)
                                   .set_points_as_corners(a.c2p(r.curve(r.time(clock.get_value())))))

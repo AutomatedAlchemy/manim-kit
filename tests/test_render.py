@@ -29,6 +29,25 @@ def test_render_basic_template_low_quality(tmp_path):
     assert str(mp4) in out.stdout
 
 
+def test_sim_template_takes_the_curve_label_from_the_data(tmp_path):
+    scene = mk.render_template("sim", "Probe")
+    (tmp_path / "probe.py").write_text(scene)
+    code = (
+        "import sys, numpy as np\n"
+        "sys.path.insert(0, sys.argv[1])\n"
+        "import probe\n"
+        "base = dict(t=np.linspace(0, 0.004, 5), u=np.zeros((5, 4, 4)), t_slow=[0.001, 0.002],\n"
+        "            curve_t=np.linspace(0, 0.004, 9), curve_y=np.ones(9))\n"
+        "named = probe.Run(dict(base, curve_label=np.array('mean concentration')))\n"
+        "plain = probe.Run(base)\n"
+        "toy = probe.Run(probe.wave(1.0, steps=20))\n"
+        "print(named.curve_label, plain.curve_label, toy.curve_label, sep='|')\n"
+    )
+    out = subprocess.run([mk.VENV_PYTHON, "-c", code, str(tmp_path)], capture_output=True, text=True, timeout=300)
+    assert out.returncode == 0, out.stderr[-2000:]
+    assert out.stdout.strip().splitlines()[-1] == "mean concentration|curve|probe behind the slits"
+
+
 def test_check_reports_layout_defects_and_writes_a_sheet(tmp_path):
     scene = tmp_path / "bad.py"
     scene.write_text(

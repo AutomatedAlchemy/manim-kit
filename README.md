@@ -86,7 +86,8 @@ Templates: `basic` (shapes + transform), `text` (Text + MathTex highlight),
 `graph` (Axes, plot, ValueTracker dot), `threed` (surface + camera orbit),
 `narrated` (VoiceoverScene with two spoken blocks and a bookmark),
 `sim` (plays back simulation snapshots: a toy wave solver, two runs stacked and in sync,
-each with an image, a curve and a readout; `SIM_DATA=DIR` plays your own `.npz` files).
+each with an image, a curve and a readout; `SIM_DATA=DIR` plays your own `.npz` files, and an
+optional `curve_label` string in a file names that run's curve).
 The skill's section *Animating your own simulation or data* explains the pattern.
 
 Quality presets: `l` 480p15 · `m` 720p30 · `h` 1080p60 · `p` 1440p60 · `k` 2160p60.
