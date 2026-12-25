@@ -256,14 +256,14 @@ def test_sim_template_names_the_right_unit_of_a_short_run(tmp_path):
         "                          curve_y=np.ones(9), **extra))\n"
         "cases = [(5e-4, 'ms'), (5e-4, '\\u00b5s'), (5e-4, '\\u03bcs'), (5e-4, 'us'), (5e-4, 'ns'),\n"
         "         (5e-4, 'ps'), (5e-4, 'fs'), (5e-8, 'ms'), (5e-4, 'steps'), (5e-4, 'h'), (5e-4, 's'),\n"
-        "         (5e-4, None), (2e-3, 'ms'), (2e-3, 'steps'), (5e-4, 'ps')]\n"
+        "         (5e-4, None), (2e-3, 'ms'), (2e-3, 'steps')]\n"
         "for end, unit in cases:\n"
         "    r = run(end, unit)\n"
         "    print(r.t_name, r.knots[-1], sep='|')\n"
     )
     out = subprocess.run([mk.VENV_PYTHON, "-c", code, str(tmp_path)], capture_output=True, text=True, timeout=300)
     assert out.returncode == 0, out.stderr[-2000:]
-    got = [line.split("|") for line in out.stdout.strip().splitlines()[-15:]]
+    got = [line.split("|") for line in out.stdout.strip().splitlines()[-14:]]
     names = [g[0] for g in got]
     assert names == [
         "t [ns]",              # 5e-4 ms = 500 ns
@@ -280,7 +280,6 @@ def test_sim_template_names_the_right_unit_of_a_short_run(tmp_path):
         "t [x1e-6]",
         "t",
         "t",
-        "t [x1e-6 ps]",
     ]
     assert [float(g[1]) for g in got[:5]] == pytest.approx([500.0, 500.0, 500.0, 500.0, 500.0])
     assert float(got[7][1]) == pytest.approx(50.0)
@@ -337,7 +336,8 @@ def _readout_rows(tmp_path, runs, shape=(6, 10)):
                  t_slow=[end / 4, end / 2], curve_t=np.linspace(0, end, 50),
                  curve_y=np.sin(np.linspace(0, 9, 50)), **extra)
     env = dict(os.environ, SIM_DATA=str(data), OMP_NUM_THREADS="2")
-    out = subprocess.run(["nice", "-n", "19", mk.VENV_PYTHON, str(tmp_path / "layout.py"), str(tmp_path)],
+    low = ["nice", "-n", "19"] if shutil.which("nice") else []
+    out = subprocess.run([*low, mk.VENV_PYTHON, str(tmp_path / "layout.py"), str(tmp_path)],
                          capture_output=True, text=True, timeout=600, env=env)
     assert out.returncode == 0, out.stderr[-2000:]
     return json.loads(out.stdout.strip().splitlines()[-1])
