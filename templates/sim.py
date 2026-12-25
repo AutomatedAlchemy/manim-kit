@@ -70,7 +70,12 @@ def text_of(value) -> str:
     a = np.asarray(value)
     if a.size == 0:
         return ""
-    return str(a.ravel()[0]) if a.size == 1 else str(value)
+    item = a.ravel()[0] if a.size == 1 else value
+    if item is None:
+        return ""
+    if isinstance(item, (bytes, np.bytes_)):
+        return item.decode("utf-8", errors="replace")
+    return str(item)
 
 
 def paint(u: np.ndarray, solid: np.ndarray) -> np.ndarray:

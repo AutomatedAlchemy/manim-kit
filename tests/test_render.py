@@ -49,6 +49,27 @@ def test_sim_template_takes_label_and_readout_from_the_data(tmp_path):
     assert out.stdout.strip().splitlines()[-1] == "mean concentration|curve|curve|probe behind the slits|4|1"
 
 
+def test_sim_template_decodes_a_label_saved_as_bytes_and_ignores_none(tmp_path):
+    scene = mk.render_template("sim", "Probe")
+    (tmp_path / "probe.py").write_text(scene)
+    code = (
+        "import sys, numpy as np\n"
+        "sys.path.insert(0, sys.argv[1])\n"
+        "import probe\n"
+        "def run(end, **extra):\n"
+        "    return probe.Run(dict(t=np.linspace(0, end, 5), u=np.zeros((5, 4, 4)),\n"
+        "                          t_slow=[end / 4, end / 2], curve_t=np.linspace(0, end, 9),\n"
+        "                          curve_y=np.ones(9), **extra))\n"
+        "a = run(1e-6, curve_label=np.array(b'probe'), t_unit=np.array(b's'))\n"
+        "b = run(1.0, curve_label=None)\n"
+        "c = run(1.0, curve_label=[b'listed'])\n"
+        "print(a.curve_label, a.t_name, b.curve_label, c.curve_label, sep='|')\n"
+    )
+    out = subprocess.run([mk.VENV_PYTHON, "-c", code, str(tmp_path)], capture_output=True, text=True, timeout=300)
+    assert out.returncode == 0, out.stderr[-2000:]
+    assert out.stdout.strip().splitlines()[-1] == "probe|t [\u00b5s]|curve|listed"
+
+
 def test_sim_template_scales_short_runs_and_reads_a_one_entry_label(tmp_path):
     scene = mk.render_template("sim", "Probe")
     (tmp_path / "probe.py").write_text(scene)
