@@ -5,11 +5,12 @@
    and a densely logged time series `curve_t`, `curve_y` (optional: `solid`, an H x W
    mask, and `curve_label`, the text above the curve, default "curve"). `wave()` is a toy
    stand-in; SIM_DATA=DIR animates DIR/*.npz instead. A run that ends before t = 0.001 is
-   shown with t scaled by a power of 1000. The readout names the unit: with `t_unit`, the unit
-   of t, a second unit ("s", "ms", "us", "ns", "ps", "fs") gets the right prefix (a run that
-   ends at 5e-4 ms reads in ns), any other unit shows the factor ("t [x1e-6 steps]"), and
-   without `t_unit` the readout shows the factor alone ("t [x1e-9]"). Runs of one film are
-   scaled and named one by one.
+   shown with t scaled by a power of 1000. For such a run the readout names the unit: with
+   `t_unit`, the unit of t, a second unit ("s", "ms", "us", "ns", "ps", "fs") gets the right
+   prefix (a run that ends at 5e-4 ms reads in ns), any other unit shows the factor ("t [x1e-6
+   steps]"), and so does a time below the femtosecond range ("t [x1e-6 ps]"). Without `t_unit`
+   the readout shows the factor alone ("t [x1e-9]"). A run that is not scaled shows "t" without
+   a unit. Runs of one film are scaled and named one by one.
 2. Adapt. `Run` turns one run into what the screen shows: an RGBA frame for any time and
    the curve up to that time. numpy only, because it runs inside manim-kit's venv.
 3. Animate. One ValueTracker is the clock. `Run.time` maps it piecewise onto each run's
@@ -26,6 +27,7 @@ from manim import *
 config.disable_caching = True
 
 PHASES = (4.0, 4.0, 5.0)  # seconds on screen: lead-up, slow motion, the rest
+MIN_PLOT = 4.0            # the plot is at least this wide, so a wide image is made smaller
 NEG, ZERO, POS, SOLID = (np.array(c, float) for c in
                          ((59, 130, 246), (16, 18, 24), (245, 158, 11), (156, 163, 175)))
 
@@ -163,6 +165,8 @@ class {{SCENE}}(Scene):
         for i, (name, run) in enumerate(runs.items()):
             yc = 3.6 - row_h * (i + 0.5)
             img = ImageMobject(run.frame(0.0)).set_height(row_h - 0.8)
+            if img.width > 12.0 - MIN_PLOT:      # a wide field leaves the plot room for its labels
+                img.set_width(12.0 - MIN_PLOT)
             img.move_to([-6.6, yc - 0.2, 0], aligned_edge=LEFT)
             img.add_updater(lambda m, r=run: setattr(m, "pixel_array", r.frame(r.time(clock.get_value()))))
             label = Text(name, font_size=26).next_to(img, UP, buff=0.15, aligned_edge=LEFT)
@@ -188,14 +192,19 @@ class {{SCENE}}(Scene):
 
             readout.add_updater(place)
             place(readout)
-            # A long curve label shrinks to stay left of the widest the readout gets.
+            # A curve label shrinks to stay left of the widest the readout gets. If that would
+            # make it less than 0.6 of its size, it goes on its own line above the readout.
             widest = VGroup(Text(f"{run.t_name} =", font_size=20),
                             Text("8" * len(f"{run.knots[-1]:.{run.decimals}f}"), font_size=20)
                             ).arrange(RIGHT, buff=0.12).width
             room = ax.width - widest - 0.3
             if tag.width > room:
-                tag.scale_to_fit_width(room)
-                tag.next_to(ax, UP, buff=0.1, aligned_edge=LEFT)
+                if room > 0.6 * tag.width:
+                    tag.scale_to_fit_width(room)
+                    tag.next_to(ax, UP, buff=0.1, aligned_edge=LEFT)
+                else:
+                    tag.scale_to_fit_width(min(tag.width, ax.width))
+                    tag.next_to(ax, UP, buff=0.25 + readout.height, aligned_edge=LEFT)
             self.add(img, label, ax, tag, curve, readout)
 
         slow = Text("slow motion", font_size=22, color=YELLOW).to_corner(UR, buff=0.2)

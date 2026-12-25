@@ -307,9 +307,16 @@ def play(self, *anims, **kw):
         self.update_mobjects(0)
         for i in range(len(self.mobjects) // 6):     # img, label, ax, tag, curve, readout
             ax, tag, readout = self.mobjects[6 * i + 2], self.mobjects[6 * i + 3], self.mobjects[6 * i + 5]
+            img = self.mobjects[6 * i]
+            ref = Text(tag.text, font_size=18)
             rows.append(dict(right=float(readout.get_right()[0] - ax.get_right()[0]),
-                             gap=float(readout.get_left()[0] - tag.get_right()[0]),
+                             gap=float(max(readout.get_left()[0] - tag.get_right()[0],
+                                           tag.get_bottom()[1] - readout.get_top()[1])),
                              tag_left=float(tag.get_left()[0] - ax.get_left()[0]),
+                             tag_right=float(ax.get_right()[0] - tag.get_right()[0]),
+                             tag_size=float(tag.height / ref.height),
+                             tag_upright=bool(tag[0].get_center()[0] < tag[-1].get_center()[0]),
+                             off_image=float(readout.get_left()[0] - img.get_right()[0]),
                              above=float(readout.get_bottom()[1] - ax.get_top()[1])))
     a.finish()
 
@@ -320,13 +327,13 @@ print(json.dumps(rows))
 '''
 
 
-def _readout_rows(tmp_path, runs):
+def _readout_rows(tmp_path, runs, shape=(6, 10)):
     (tmp_path / "probe.py").write_text(mk.render_template("sim", "Probe"))
     (tmp_path / "layout.py").write_text(READOUT_LAYOUT)
     data = tmp_path / "data"
     data.mkdir()
     for name, end, extra in runs:
-        np.savez(data / f"{name}.npz", t=np.linspace(0, end, 9), u=np.zeros((9, 6, 10), np.float32),
+        np.savez(data / f"{name}.npz", t=np.linspace(0, end, 9), u=np.zeros((9, *shape), np.float32),
                  t_slow=[end / 4, end / 2], curve_t=np.linspace(0, end, 50),
                  curve_y=np.sin(np.linspace(0, 9, 50)), **extra)
     env = dict(os.environ, SIM_DATA=str(data), OMP_NUM_THREADS="2")
@@ -345,10 +352,31 @@ def _readout_rows(tmp_path, runs):
      ("b", 1.23e-15, dict(curve_label=np.array("long label " * 12)))],
 ], ids=["normal", "x1e-15", "us", "long-label"])
 def test_sim_template_readout_ends_at_the_right_of_the_plot_and_clears_the_labels(tmp_path, runs):
-    rows = _readout_rows(tmp_path, runs)
-    assert len(rows) >= 9 * len(runs)       # three alphas in each of the film's plays
+    _check_readout(_readout_rows(tmp_path, runs), len(runs), 0.0)
+
+
+PROBE = np.array("probe behind the slits")
+
+
+@pytest.mark.parametrize("runs, shape", [
+    ([("a", 5e-4, dict(t_unit=np.array("steps")))], (120, 200)),
+    ([("a", 5e-8, dict(curve_label=np.array("probe")))], (120, 200)),
+    ([("a", 5e-8, dict(curve_label=PROBE, t_unit=np.array("s")))], (120, 200)),
+    ([("a", 120.0, dict(curve_label=PROBE))], (120, 200)),
+    ([("a", 1.23e-15, dict(curve_label=PROBE)), ("b", 5e-16, {})], (100, 380)),
+], ids=["steps", "probe", "s", "unscaled", "wide-field"])
+def test_sim_template_narrow_plot_keeps_the_label_readable_and_the_readout_off_the_image(
+        tmp_path, runs, shape):
+    _check_readout(_readout_rows(tmp_path, runs, shape), len(runs), 0.5)
+
+
+def _check_readout(rows, n_runs, min_size):
+    assert len(rows) >= 9 * n_runs       # three alphas in each of the film's plays
     for r in rows:
         assert r["right"] == pytest.approx(0.0, abs=1e-3)     # right edge on ax.get_right()
         assert r["gap"] > 0.1                                 # clear of the curve label
         assert r["tag_left"] >= -1e-3                         # the label stays inside the plot
         assert r["above"] > 0                                 # above the axes
+        assert r["tag_right"] >= -1e-3                        # and not wider than it
+        assert r["tag_upright"] and r["tag_size"] >= min_size   # not flipped, not shrunk away
+        assert r["off_image"] > 0                             # the readout stays off the image
