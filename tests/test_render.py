@@ -49,21 +49,29 @@ def test_sim_template_takes_label_and_readout_from_the_data(tmp_path):
     assert out.stdout.strip().splitlines()[-1] == "mean concentration|curve|curve|probe behind the slits|4|1"
 
 
-def test_sim_template_reads_a_one_entry_label(tmp_path):
+def test_sim_template_scales_short_runs_and_reads_a_one_entry_label(tmp_path):
     scene = mk.render_template("sim", "Probe")
     (tmp_path / "probe.py").write_text(scene)
     code = (
         "import sys, numpy as np\n"
         "sys.path.insert(0, sys.argv[1])\n"
         "import probe\n"
-        "base = dict(t=np.linspace(0, 1, 5), u=np.zeros((5, 4, 4)), t_slow=[0.25, 0.5],\n"
-        "            curve_t=np.linspace(0, 1, 9), curve_y=np.ones(9))\n"
-        "print(probe.Run(dict(base, curve_label=['listed label'])).curve_label,\n"
-        "      probe.Run(dict(base, curve_label=[])).curve_label, sep='|')\n"
+        "def run(end, **extra):\n"
+        "    return probe.Run(dict(t=np.linspace(0, end, 5), u=np.zeros((5, 4, 4)),\n"
+        "                          t_slow=[end / 4, end / 2], curve_t=np.linspace(0, end, 9),\n"
+        "                          curve_y=np.ones(9), **extra))\n"
+        "a, b, c = run(5e-8), run(1e-6, t_unit=np.array('s')), run(2e-3)\n"
+        "print(a.knots[-1], a.t_name, b.knots[-1], b.t_name, a.curve_t[-1], c.knots[-1], c.t_name, a.decimals,\n"
+        "      run(1.0, curve_label=['listed label']).curve_label, run(1.0, curve_label=[]).curve_label, sep='|')\n"
     )
     out = subprocess.run([mk.VENV_PYTHON, "-c", code, str(tmp_path)], capture_output=True, text=True, timeout=300)
     assert out.returncode == 0, out.stderr[-2000:]
-    assert out.stdout.strip().splitlines()[-1] == "listed label|curve"
+    line = out.stdout.strip().splitlines()[-1].split("|")
+    assert float(line[0]) == pytest.approx(50.0) and line[1] == "t [x1e-9]"
+    assert float(line[2]) == pytest.approx(1.0) and line[3] == "t [\u00b5s]"
+    assert float(line[4]) == pytest.approx(50.0)
+    assert float(line[5]) == pytest.approx(2e-3) and line[6] == "t" and line[7] == "1"     # 2 ms: not scaled
+    assert line[8:] == ["listed label", "curve"]
 
 
 def test_check_reports_layout_defects_and_writes_a_sheet(tmp_path):

@@ -278,7 +278,9 @@ a curve and a readout. Its `SIM_DATA=DIR` switch plays your own `.npz` files ins
    compiled code). Save one `.npz` per run: snapshot times `t`, the snapshots (fields,
    positions, states), scalar series logged at every step, and the times worth slowing down
    for. Optional `curve_label` (a string) is the text above that run's curve, default
-   "curve". Keep bulky output outside the repo and pass its location in an environment
+   "curve". Times of a run that ends before t = 0.001 are scaled by a power of 1000, and
+   the readout names the unit when the file has `t_unit` (for example "s"). Otherwise save t
+   in a unit that gives values near 1. Keep bulky output outside the repo and pass its location in an environment
    variable; `render` hands the environment to the scene.
 2. **Adapt** in a numpy-only module next to the scene that answers "what does the screen show
    at time t": an RGBA frame, the curve up to t, a number. The tool venv holds manim and its

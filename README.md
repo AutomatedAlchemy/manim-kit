@@ -96,7 +96,9 @@ Templates: `basic` (shapes + transform), `text` (Text + MathTex highlight),
 `narrated` (VoiceoverScene with two spoken blocks and a bookmark),
 `sim` (plays back simulation snapshots: a toy wave solver, two runs stacked and in sync,
 each with an image, a curve and a readout; `SIM_DATA=DIR` plays your own `.npz` files, and an
-optional `curve_label` string in a file names that run's curve).
+optional `curve_label` string in a file names that run's curve). A run that ends before
+t = 0.001 is shown with t scaled by a power of 1000; the readout then reads `t [ns]` when the
+file has `t_unit`, the unit of t (for example `s`), and `t [x1e-9]` when it has not.
 The skill's section *Animating your own simulation or data* explains the pattern.
 
 Quality presets: `l` 480p15 · `m` 720p30 · `h` 1080p60 · `p` 1440p60 · `k` 2160p60.

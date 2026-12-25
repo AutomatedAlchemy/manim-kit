@@ -4,7 +4,9 @@
    run: snapshot times `t`, snapshots `u` (K x H x W), the slow-motion window `t_slow`,
    and a densely logged time series `curve_t`, `curve_y` (optional: `solid`, an H x W
    mask, and `curve_label`, the text above the curve, default "curve"). `wave()` is a toy
-   stand-in; SIM_DATA=DIR animates DIR/*.npz instead.
+   stand-in; SIM_DATA=DIR animates DIR/*.npz instead. A run that ends before t = 0.001 is
+   shown with t scaled by a power of 1000 (the readout names the factor, or the unit when the
+   file has `t_unit`, the unit of t, for example "s").
 2. Adapt. `Run` turns one run into what the screen shows: an RGBA frame for any time and
    the curve up to that time. numpy only, because it runs inside manim-kit's venv.
 3. Animate. One ValueTracker is the clock. `Run.time` maps it piecewise onto each run's
@@ -85,9 +87,21 @@ class Run:
     def __init__(self, d: dict):
         self.t, self.u = np.asarray(d["t"], float), np.asarray(d["u"], np.float32)
         self.solid = np.asarray(d.get("solid", np.zeros(self.u.shape[1:])), bool)
-        self.curve_t, self.curve_y = np.asarray(d["curve_t"]), np.asarray(d["curve_y"])
+        self.curve_t, self.curve_y = np.asarray(d["curve_t"], float), np.asarray(d["curve_y"])
         self.curve_label = text_of(d.get("curve_label", "")).strip() or "curve"
-        self.knots = [0.0, *np.asarray(d["t_slow"], float), float(self.t[-1])]
+        t_slow = np.asarray(d["t_slow"], float)
+        # A run that ends before t = 0.001 gets t scaled by a power of 1000 once, here. Axis
+        # ticks and a readout of 1e-7 do not render; the unit says what the numbers mean.
+        self.t_name = "t"
+        end = abs(float(self.t[-1]))
+        if 0 < end < 1e-3:
+            e = min(15, 3 * int(np.ceil(-np.log10(end) / 3)))
+            f = 10.0 ** e
+            self.t, self.curve_t, t_slow = self.t * f, self.curve_t * f, t_slow * f
+            unit = text_of(d.get("t_unit", "")).strip()
+            prefix = {3: "m", 6: "\u00b5", 9: "n", 12: "p", 15: "f"}[e]
+            self.t_name = f"t [{prefix}{unit}]" if unit else f"t [x1e-{e}]"
+        self.knots = [0.0, *t_slow, float(self.t[-1])]
         # one decimal from t = 1 up; a shorter run gets two significant digits at its end,
         # but at most 6 decimals
         end = abs(self.knots[-1])
@@ -145,7 +159,7 @@ class {{SCENE}}(Scene):
             # every frame; mob_class=Text keeps it free of LaTeX.
             value = DecimalNumber(0, num_decimal_places=run.decimals, mob_class=Text, font_size=20)
             value.add_updater(lambda m, r=run: m.set_value(r.time(clock.get_value())))
-            readout = VGroup(Text("t =", font_size=20), value).arrange(RIGHT, buff=0.12)
+            readout = VGroup(Text(f"{run.t_name} =", font_size=20), value).arrange(RIGHT, buff=0.12)
             readout.next_to(ax, UP, buff=0.1).align_to(ax.get_right() + 1.4 * LEFT, LEFT)
             self.add(img, label, ax, tag, curve, readout)
 
