@@ -287,6 +287,11 @@ On Windows the venv interpreter is `.venv\Scripts\python.exe`:
 `tests/test_render.py` really renders the basic template at `-q l` and skips
 itself when manim is not installed in `.venv`.
 
+## References
+
+- The animation engine behind every scene (MIT; the kit uses manim >=0.19,<1.0), cited as its developers ask: The Manim Community Developers, Manim - Mathematical Animation Framework, <https://www.manim.community/>. Citation file: <https://github.com/ManimCommunity/manim/blob/main/CITATION.cff>.
+- The community edition is a fork of the original manim by the author of 3Blue1Brown (MIT, Copyright (c) 2020-2026 3Blue1Brown LLC): 3Blue1Brown, manim: Animation engine for explanatory math videos, <https://github.com/3b1b/manim>.
+
 ## License
 
 MIT — see [LICENSE](LICENSE). Parts of `manim_kit_check.py` are under the
