@@ -95,6 +95,22 @@ def test_sim_template_scales_short_runs_and_reads_a_one_entry_label(tmp_path):
     assert line[8:] == ["listed label", "curve"]
 
 
+def test_sim_template_scales_the_slow_motion_knots_too(tmp_path):
+    scene = mk.render_template("sim", "Probe")
+    (tmp_path / "probe.py").write_text(scene)
+    code = (
+        "import sys, numpy as np\n"
+        "sys.path.insert(0, sys.argv[1])\n"
+        "import probe\n"
+        "r = probe.Run(dict(t=np.linspace(0, 4e-8, 5), u=np.zeros((5, 4, 4)), t_slow=[1e-8, 2e-8],\n"
+        "                   curve_t=np.linspace(0, 4e-8, 9), curve_y=np.ones(9)))\n"
+        "print(*r.knots, sep='|')\n"
+    )
+    out = subprocess.run([mk.VENV_PYTHON, "-c", code, str(tmp_path)], capture_output=True, text=True, timeout=300)
+    assert out.returncode == 0, out.stderr[-2000:]
+    assert [float(x) for x in out.stdout.strip().splitlines()[-1].split("|")] == pytest.approx([0, 10, 20, 40])
+
+
 def test_check_reports_layout_defects_and_writes_a_sheet(tmp_path):
     scene = tmp_path / "bad.py"
     scene.write_text(
