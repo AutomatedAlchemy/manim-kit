@@ -49,6 +49,23 @@ def test_sim_template_takes_label_and_readout_from_the_data(tmp_path):
     assert out.stdout.strip().splitlines()[-1] == "mean concentration|curve|curve|probe behind the slits|4|1"
 
 
+def test_sim_template_reads_a_one_entry_label(tmp_path):
+    scene = mk.render_template("sim", "Probe")
+    (tmp_path / "probe.py").write_text(scene)
+    code = (
+        "import sys, numpy as np\n"
+        "sys.path.insert(0, sys.argv[1])\n"
+        "import probe\n"
+        "base = dict(t=np.linspace(0, 1, 5), u=np.zeros((5, 4, 4)), t_slow=[0.25, 0.5],\n"
+        "            curve_t=np.linspace(0, 1, 9), curve_y=np.ones(9))\n"
+        "print(probe.Run(dict(base, curve_label=['listed label'])).curve_label,\n"
+        "      probe.Run(dict(base, curve_label=[])).curve_label, sep='|')\n"
+    )
+    out = subprocess.run([mk.VENV_PYTHON, "-c", code, str(tmp_path)], capture_output=True, text=True, timeout=300)
+    assert out.returncode == 0, out.stderr[-2000:]
+    assert out.stdout.strip().splitlines()[-1] == "listed label|curve"
+
+
 def test_check_reports_layout_defects_and_writes_a_sheet(tmp_path):
     scene = tmp_path / "bad.py"
     scene.write_text(

@@ -62,6 +62,15 @@ def load_runs() -> dict:
     return {"wave speed 1.0": wave(1.0), "wave speed 1.5": wave(1.5)}
 
 
+def text_of(value) -> str:
+    """A saved string as text: np.savez turns "a" into a 0-d array, and a list or array with
+    one entry is that entry."""
+    a = np.asarray(value)
+    if a.size == 0:
+        return ""
+    return str(a.ravel()[0]) if a.size == 1 else str(value)
+
+
 def paint(u: np.ndarray, solid: np.ndarray) -> np.ndarray:
     """Field -> RGBA uint8: blue below zero, amber above, grey where solid."""
     a = np.clip(u / 0.6, -1, 1)[..., None]
@@ -77,7 +86,7 @@ class Run:
         self.t, self.u = np.asarray(d["t"], float), np.asarray(d["u"], np.float32)
         self.solid = np.asarray(d.get("solid", np.zeros(self.u.shape[1:])), bool)
         self.curve_t, self.curve_y = np.asarray(d["curve_t"]), np.asarray(d["curve_y"])
-        self.curve_label = str(d.get("curve_label", "")).strip() or "curve"
+        self.curve_label = text_of(d.get("curve_label", "")).strip() or "curve"
         self.knots = [0.0, *np.asarray(d["t_slow"], float), float(self.t[-1])]
         # one decimal from t = 1 up; a shorter run gets two significant digits at its end,
         # but at most 6 decimals
