@@ -97,8 +97,10 @@ Templates: `basic` (shapes + transform), `text` (Text + MathTex highlight),
 `sim` (plays back simulation snapshots: a toy wave solver, two runs stacked and in sync,
 each with an image, a curve and a readout; `SIM_DATA=DIR` plays your own `.npz` files, and an
 optional `curve_label` string in a file names that run's curve). A run that ends before
-t = 0.001 is shown with t scaled by a power of 1000; the readout then reads `t [ns]` when the
-file has `t_unit`, the unit of t (for example `s`), and `t [x1e-9]` when it has not.
+t = 0.001 is shown with t scaled by a power of 1000. With `t_unit`, the unit of t, a second
+unit (`s`, `ms`, `us`, `ns`, `ps`, `fs`) gets the right prefix: a run that ends at 5e-4 ms reads
+`t [ns]`. Any other unit shows the factor next to it, as in `t [x1e-6 steps]`. Without `t_unit`
+the readout reads `t [x1e-9]`. Runs of one film are scaled and named one by one.
 The skill's section *Animating your own simulation or data* explains the pattern.
 
 Quality presets: `l` 480p15 · `m` 720p30 · `h` 1080p60 · `p` 1440p60 · `k` 2160p60.

@@ -5,8 +5,11 @@
    and a densely logged time series `curve_t`, `curve_y` (optional: `solid`, an H x W
    mask, and `curve_label`, the text above the curve, default "curve"). `wave()` is a toy
    stand-in; SIM_DATA=DIR animates DIR/*.npz instead. A run that ends before t = 0.001 is
-   shown with t scaled by a power of 1000 (the readout names the factor, or the unit when the
-   file has `t_unit`, the unit of t, for example "s").
+   shown with t scaled by a power of 1000. The readout names the unit: with `t_unit`, the unit
+   of t, a second unit ("s", "ms", "us", "ns", "ps", "fs") gets the right prefix (a run that
+   ends at 5e-4 ms reads in ns), any other unit shows the factor ("t [x1e-6 steps]"), and
+   without `t_unit` the readout shows the factor alone ("t [x1e-9]"). Runs of one film are
+   scaled and named one by one.
 2. Adapt. `Run` turns one run into what the screen shows: an RGBA frame for any time and
    the curve up to that time. numpy only, because it runs inside manim-kit's venv.
 3. Animate. One ValueTracker is the clock. `Run.time` maps it piecewise onto each run's
@@ -78,6 +81,21 @@ def text_of(value) -> str:
     return str(item)
 
 
+# Prefixed seconds as the power of ten below one second; "us" and both micro signs mean micro.
+SECONDS = {"s": 0, "ms": 3, "\u00b5s": 6, "\u03bcs": 6, "us": 6, "ns": 9, "ps": 12, "fs": 15}
+PREFIX = {0: "", 3: "m", 6: "\u00b5", 9: "n", 12: "p", 15: "f"}
+
+
+def short_unit_name(unit: str, e: int) -> str:
+    """The readout's name for t after the times were multiplied by 10**e. A second unit gets
+    the matching prefix (5e-4 ms is 500 ns). Any other unit, or a second the prefixes do not
+    reach, shows the factor next to it."""
+    below = SECONDS.get(unit)
+    if below is not None and below + e in PREFIX:
+        return f"t [{PREFIX[below + e]}s]"
+    return f"t [x1e-{e} {unit}]" if unit else f"t [x1e-{e}]"
+
+
 def paint(u: np.ndarray, solid: np.ndarray) -> np.ndarray:
     """Field -> RGBA uint8: blue below zero, amber above, grey where solid."""
     a = np.clip(u / 0.6, -1, 1)[..., None]
@@ -103,9 +121,7 @@ class Run:
             e = min(15, 3 * int(np.ceil(-np.log10(end) / 3)))
             f = 10.0 ** e
             self.t, self.curve_t, t_slow = self.t * f, self.curve_t * f, t_slow * f
-            unit = text_of(d.get("t_unit", "")).strip()
-            prefix = {3: "m", 6: "\u00b5", 9: "n", 12: "p", 15: "f"}[e]
-            self.t_name = f"t [{prefix}{unit}]" if unit else f"t [x1e-{e}]"
+            self.t_name = short_unit_name(text_of(d.get("t_unit", "")).strip(), e)
         self.knots = [0.0, *t_slow, float(self.t[-1])]
         # one decimal from t = 1 up; a shorter run gets two significant digits at its end,
         # but at most 6 decimals

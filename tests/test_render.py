@@ -238,3 +238,49 @@ def _loudness(path):
         if line.strip().startswith("I:"):
             return float(line.split()[1])
     raise AssertionError(f"no integrated loudness in ffmpeg output for {path}")
+
+
+def test_sim_template_names_the_right_unit_of_a_short_run(tmp_path):
+    scene = mk.render_template("sim", "Probe")
+    (tmp_path / "probe.py").write_text(scene)
+    code = (
+        "import sys, numpy as np\n"
+        "sys.path.insert(0, sys.argv[1])\n"
+        "import probe\n"
+        "def run(end, unit=None):\n"
+        "    extra = {} if unit is None else dict(t_unit=np.array(unit))\n"
+        "    return probe.Run(dict(t=np.linspace(0, end, 5), u=np.zeros((5, 4, 4)),\n"
+        "                          t_slow=[end / 4, end / 2], curve_t=np.linspace(0, end, 9),\n"
+        "                          curve_y=np.ones(9), **extra))\n"
+        "cases = [(5e-4, 'ms'), (5e-4, '\\u00b5s'), (5e-4, '\\u03bcs'), (5e-4, 'us'), (5e-4, 'ns'),\n"
+        "         (5e-4, 'ps'), (5e-4, 'fs'), (5e-8, 'ms'), (5e-4, 'steps'), (5e-4, 'h'), (5e-4, 's'),\n"
+        "         (5e-4, None), (2e-3, 'ms'), (2e-3, 'steps'), (5e-4, 'ps')]\n"
+        "for end, unit in cases:\n"
+        "    r = run(end, unit)\n"
+        "    print(r.t_name, r.knots[-1], sep='|')\n"
+    )
+    out = subprocess.run([mk.VENV_PYTHON, "-c", code, str(tmp_path)], capture_output=True, text=True, timeout=300)
+    assert out.returncode == 0, out.stderr[-2000:]
+    got = [line.split("|") for line in out.stdout.strip().splitlines()[-15:]]
+    names = [g[0] for g in got]
+    assert names == [
+        "t [ns]",              # 5e-4 ms = 500 ns
+        "t [ps]",              # 5e-4 us = 500 ps (both micro signs and "us")
+        "t [ps]",
+        "t [ps]",
+        "t [fs]",              # 5e-4 ns = 500 fs
+        "t [x1e-6 ps]",        # 5e-4 ps would need atto: show the factor
+        "t [x1e-6 fs]",
+        "t [ps]",              # 5e-8 ms = 50 ps
+        "t [x1e-6 steps]",
+        "t [x1e-6 h]",
+        "t [\u00b5s]",
+        "t [x1e-6]",
+        "t",
+        "t",
+        "t [x1e-6 ps]",
+    ]
+    assert [float(g[1]) for g in got[:5]] == pytest.approx([500.0, 500.0, 500.0, 500.0, 500.0])
+    assert float(got[7][1]) == pytest.approx(50.0)
+    assert float(got[12][1]) == pytest.approx(2e-3) and float(got[13][1]) == pytest.approx(2e-3)
+
