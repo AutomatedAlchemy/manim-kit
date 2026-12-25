@@ -1,10 +1,12 @@
 """Integration: really render the basic template at -q l inside the tool venv."""
 
+import json
 import os
 import shutil
 import subprocess
 import sys
 
+import numpy as np
 import pytest
 
 import manim_kit as mk
@@ -284,3 +286,69 @@ def test_sim_template_names_the_right_unit_of_a_short_run(tmp_path):
     assert float(got[7][1]) == pytest.approx(50.0)
     assert float(got[12][1]) == pytest.approx(2e-3) and float(got[13][1]) == pytest.approx(2e-3)
 
+
+READOUT_LAYOUT = r'''
+import json, sys
+sys.path.insert(0, sys.argv[1])
+import probe
+from manim import *
+from manim.animation.animation import prepare_animation
+
+rows = []
+
+
+def play(self, *anims, **kw):
+    if isinstance(anims[0], FadeOut):
+        return
+    a = prepare_animation(anims[0])
+    a.begin()
+    for alpha in (0.0, 0.5, 1.0):
+        a.interpolate(alpha)
+        self.update_mobjects(0)
+        for i in range(len(self.mobjects) // 6):     # img, label, ax, tag, curve, readout
+            ax, tag, readout = self.mobjects[6 * i + 2], self.mobjects[6 * i + 3], self.mobjects[6 * i + 5]
+            rows.append(dict(right=float(readout.get_right()[0] - ax.get_right()[0]),
+                             gap=float(readout.get_left()[0] - tag.get_right()[0]),
+                             tag_left=float(tag.get_left()[0] - ax.get_left()[0]),
+                             above=float(readout.get_bottom()[1] - ax.get_top()[1])))
+    a.finish()
+
+
+Scene.play = play
+probe.Probe().construct()
+print(json.dumps(rows))
+'''
+
+
+def _readout_rows(tmp_path, runs):
+    (tmp_path / "probe.py").write_text(mk.render_template("sim", "Probe"))
+    (tmp_path / "layout.py").write_text(READOUT_LAYOUT)
+    data = tmp_path / "data"
+    data.mkdir()
+    for name, end, extra in runs:
+        np.savez(data / f"{name}.npz", t=np.linspace(0, end, 9), u=np.zeros((9, 6, 10), np.float32),
+                 t_slow=[end / 4, end / 2], curve_t=np.linspace(0, end, 50),
+                 curve_y=np.sin(np.linspace(0, 9, 50)), **extra)
+    env = dict(os.environ, SIM_DATA=str(data), OMP_NUM_THREADS="2")
+    out = subprocess.run(["nice", "-n", "19", mk.VENV_PYTHON, str(tmp_path / "layout.py"), str(tmp_path)],
+                         capture_output=True, text=True, timeout=600, env=env)
+    assert out.returncode == 0, out.stderr[-2000:]
+    return json.loads(out.stdout.strip().splitlines()[-1])
+
+
+@pytest.mark.parametrize("runs", [
+    [("a", 0.9, {}), ("b", 12.0, {})],
+    [("a", 1.23e-15, {}), ("b", 5e-16, {})],
+    [("a", 1.23e-6, dict(t_unit=np.array("s"))), ("b", 123.0, {})],
+    [("a", 0.9, dict(curve_label=np.array("mean tracer concentration behind the second slit of "
+                                          "the double slit wall, averaged over the whole run"))),
+     ("b", 1.23e-15, dict(curve_label=np.array("long label " * 12)))],
+], ids=["normal", "x1e-15", "us", "long-label"])
+def test_sim_template_readout_ends_at_the_right_of_the_plot_and_clears_the_labels(tmp_path, runs):
+    rows = _readout_rows(tmp_path, runs)
+    assert len(rows) >= 9 * len(runs)       # three alphas in each of the film's plays
+    for r in rows:
+        assert r["right"] == pytest.approx(0.0, abs=1e-3)     # right edge on ax.get_right()
+        assert r["gap"] > 0.1                                 # clear of the curve label
+        assert r["tag_left"] >= -1e-3                         # the label stays inside the plot
+        assert r["above"] > 0                                 # above the axes

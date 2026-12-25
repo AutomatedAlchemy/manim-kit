@@ -179,9 +179,23 @@ class {{SCENE}}(Scene):
             # DecimalNumber caches its glyphs, so it updates faster than a Text rebuilt
             # every frame; mob_class=Text keeps it free of LaTeX.
             value = DecimalNumber(0, num_decimal_places=run.decimals, mob_class=Text, font_size=20)
-            value.add_updater(lambda m, r=run: m.set_value(r.time(clock.get_value())))
-            readout = VGroup(Text(f"{run.t_name} =", font_size=20), value).arrange(RIGHT, buff=0.12)
-            readout.next_to(ax, UP, buff=0.1).align_to(ax.get_right() + 1.4 * LEFT, LEFT)
+            readout = VGroup(Text(f"{run.t_name} =", font_size=20), value)
+
+            def place(m, r=run, v=value, a=ax):
+                """Set the number, then keep the readout's right end on the plot's right end."""
+                v.set_value(r.time(clock.get_value()))
+                m.arrange(RIGHT, buff=0.12).next_to(a, UP, buff=0.1).align_to(a.get_right(), RIGHT)
+
+            readout.add_updater(place)
+            place(readout)
+            # A long curve label shrinks to stay left of the widest the readout gets.
+            widest = VGroup(Text(f"{run.t_name} =", font_size=20),
+                            Text("8" * len(f"{run.knots[-1]:.{run.decimals}f}"), font_size=20)
+                            ).arrange(RIGHT, buff=0.12).width
+            room = ax.width - widest - 0.3
+            if tag.width > room:
+                tag.scale_to_fit_width(room)
+                tag.next_to(ax, UP, buff=0.1, aligned_edge=LEFT)
             self.add(img, label, ax, tag, curve, readout)
 
         slow = Text("slow motion", font_size=22, color=YELLOW).to_corner(UR, buff=0.2)
